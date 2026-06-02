@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Titan Infinity · Unlimited Level Curve Tool</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b1320;
+      --panel: #121b2c;
+      --panel2: #17233a;
+      --text: #e8edf7;
+      --muted: #91a4c3;
+      --accent: #00c8ff;
+      --line: #2a3b5d;
+      --good: #6ee7b7;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top left, #153055, var(--bg) 45%);
+      color: var(--text);
+      font-family: Arial, "Noto Sans KR", sans-serif;
+    }
+    header {
+      padding: 28px 36px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); margin-top: 8px; font-size: 14px; }
+    main {
+      display: grid;
+      grid-template-columns: 520px minmax(0, 1fr);
+      gap: 20px;
+      padding: 24px;
+    }
+    .card {
+      background: rgba(18, 27, 44, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.25);
+      min-width: 0;
+    }
+    .controls {
+      position: sticky;
+      top: 20px;
+      align-self: start;
+      max-height: calc(100vh - 40px);
+      overflow: auto;
+    }
+    .field { margin-bottom: 14px; }
+    label {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #304568;
+      background: #0e1728;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0, 200, 255, .15);
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #00c8ff, #4f8cff);
+      color: #00111d;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    button.secondary { background: linear-gradient(135deg, #6ee7b7, #3fbf90); }
+    button.small {
+      width: auto;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      margin: 0;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .stat .k { color: var(--muted); font-size: 12px; }
+    .stat .v { font-size: 22px; font-weight: 800; margin-top: 6px; color: var(--accent); }
+    .chartGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; }
+    .chartScroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #0e1728;
+      padding: 12px;
+      scrollbar-color: var(--accent) #0e1728;
+    }
+    .chartScroll::-webkit-scrollbar { height: 12px; }
+    .chartScroll::-webkit-scrollbar-track { background: #0e1728; border-radius: 999px; }
+    .chartScroll::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 999px; }
+    .chartCanvasWrap {
+      height: 320px;
+      min-width: 900px;
+      width: 900px;
+      max-width: none;
+    }
+    canvas { width: 100% !important; height: 100% !important; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 9px 8px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+      background: var(--panel);
+      z-index: 1;
+    }
+    td:first-child, th:first-child { text-align: left; }
+    .tableWrap {
+      max-height: 420px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+    }
+    .segmentWrap {
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-top: 10px;
+    }
+    .segmentWrap input {
+      padding: 7px 8px;
+      border-radius: 8px;
+      min-width: 72px;
+      font-size: 12px;
+    }
+    .segmentWrap input.purposeInput {
+      min-width: 140px;
+      text-align: left;
+    }
+    .purposeLegend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 0;
+    }
+    .purposeBadge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #0e1728;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .purposeDot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+    .segmentWrap th, .segmentWrap td {
+      padding: 6px;
+      text-align: center;
+    }
+    .note {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+      margin-top: 12px;
+    }
+    .formula {
+      background: #0e1728;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      font-family: Consolas, monospace;
+      color: var(--good);
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 10px;
+    }
+    .tableHeader {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:12px;
+    }
+    .tableHeader h3 { margin:0; }
+    .miniButton {
+      width:auto;
+      margin:0;
+      padding:9px 14px;
+      font-size:13px;
+      border-radius:10px;
+      background:linear-gradient(135deg, #6ee7b7, #3fbf90);
+    }
+    .sectionTitle {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-top:18px;
+      padding-top:16px;
+      border-top:1px solid var(--line);
+    }
+    .sectionTitle h3 { margin:0; font-size:16px; }
+    .resultPanel { min-width: 0; overflow: hidden; }
+
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; }
+      .controls { position: static; max-height:none; }
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Titan Infinity · Unlimited Level Curve Tool</h1>
+    <div class="subtitle">전체 곡선 + 구간별 Curve Modifier를 함께 조정하는 무제한 레벨 경험치 도구</div>
+  </header>
+
+  <main>
+    <section class="card controls">
+      <h2 style="margin:0 0 14px;font-size:18px;">전체 변수 입력</h2>
+
+      <div class="field"><label>Max Level Display <span>표시 레벨</span></label><input id="maxLevel" type="number" value="500" min="10" max="10000"></div>
+      <div class="field"><label>X-axis Label Step <span>그래프 레벨 표시 간격</span></label><input id="xLabelStep" type="number" value="10" min="1" max="1000"></div>
+      <div class="field"><label>Base Required EXP <span>Lv.1 필요 EXP</span></label><input id="baseExp" type="number" value="1000"></div>
+      <div class="field"><label>Base Gain / Hour <span>기준 시간당 획득량</span></label><input id="baseGain" type="number" value="12000"></div>
+      <div class="field"><label>Gain Growth / Level <span>레벨당 획득량 증가</span></label><input id="gainGrowth" type="number" value="0.006" step="0.001"></div>
+      <div class="field"><label>Server Bonus <span>서버 보정</span></label><input id="serverBonus" type="number" value="1.0" step="0.1"></div>
+      <div class="field"><label>Event Bonus <span>전체 이벤트 보정</span></label><input id="eventBonus" type="number" value="1.0" step="0.1"></div>
+      <div class="field"><label>Catch-up Bonus <span>전체 캐치업 보정</span></label><input id="catchupBonus" type="number" value="1.0" step="0.1"></div>
+      <div class="field"><label>Log-like Min Increase <span>후반 최소 증가폭</span></label><input id="minInc" type="number" value="500"></div>
+      <div class="field"><label>Log-like Max Increase <span>초반 추가 증가폭</span></label><input id="maxInc" type="number" value="5000"></div>
+      <div class="field"><label>Log-like Decay <span>완만해지는 속도</span></label><input id="decay" type="number" value="80"></div>
+
+      <div class="sectionTitle">
+        <h3>구간별 조정 변수</h3>
+        <button class="small secondary" onclick="addSegment()">+ Add</button>
+      </div>
+
+      <div class="segmentWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Start</th>
+              <th>End</th>
+              <th>Curve</th>
+              <th>Gain</th>
+              <th>Purpose</th>
+              <th>Del</th>
+            </tr>
+          </thead>
+          <tbody id="segmentBody"></tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <b>Curve</b>는 해당 구간의 Required EXP 증가폭을 조절한다. 0.8이면 낮아지고, 1.2면 높아진다.<br>
+        <b>Gain</b>은 해당 구간의 경험치 획득량 보너스다. 캐치업/이벤트용으로 사용한다.<br>
+        <b>Purpose</b>는 해당 구간의 기획 목적이다. 그래프 아래 범례와 CSV에 함께 출력된다.
+      </div>
+
+      <button onclick="generate()">Generate Curve</button>
+      <button class="secondary" onclick="exportCSV()">Export Table to Excel CSV</button>
+
+      <div class="formula">
+        BaseIncrease(L) = MinIncrease + MaxIncrease × EXP(-L / Decay)<br>
+        FinalIncrease(L) = BaseIncrease(L) × SegmentCurveModifier<br>
+        RequiredEXP(L) = RequiredEXP(L-1) + FinalIncrease(L)
+      </div>
+    </section>
+
+    <section class="resultPanel">
+      <div class="summary">
+        <div class="stat"><div class="k">마지막 레벨</div><div class="v" id="sLevel">-</div></div>
+        <div class="stat"><div class="k">마지막 필요 EXP</div><div class="v" id="sReq">-</div></div>
+        <div class="stat"><div class="k">누적 필요 EXP</div><div class="v" id="sCum">-</div></div>
+        <div class="stat"><div class="k">누적 예상 일수</div><div class="v" id="sDays">-</div></div>
+      </div>
+
+      <div class="chartGrid">
+        <div class="card">
+          <h3 style="margin:0 0 6px;">Required EXP</h3>
+          <div class="note" style="margin:0 0 12px;">구간별 Curve Modifier가 반영된 최종 필요 경험치 곡선. X-axis Label Step을 1로 설정하면 1레벨 단위로 표시된다.</div>
+          <div class="chartScroll">
+            <div class="chartCanvasWrap" id="requiredChartWrap">
+              <canvas id="requiredChart"></canvas>
+            </div>
+          </div>
+          <div class="purposeLegend" id="requiredPurposeLegend"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 6px;">Increase Per Level</h3>
+          <div class="note" style="margin:0 0 12px;">구간별 조정 후 레벨마다 증가하는 경험치량. X-axis Label Step을 1로 설정하면 1레벨 단위로 표시된다.</div>
+          <div class="chartScroll">
+            <div class="chartCanvasWrap" id="increaseChartWrap">
+              <canvas id="increaseChart"></canvas>
+            </div>
+          </div>
+          <div class="purposeLegend" id="increasePurposeLegend"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <div class="tableHeader">
+          <h3>Level Table</h3>
+          <button class="miniButton" onclick="exportCSV()">Export CSV</button>
+        </div>
+        <div class="tableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Level</th>
+                <th>Segment</th>
+                <th>Purpose</th>
+                <th>Base Increase</th>
+                <th>Curve Mod</th>
+                <th>Final Increase</th>
+                <th>Increase Rate</th>
+                <th>Required EXP</th>
+                <th>Cumulative EXP</th>
+                <th>Gain Mod</th>
+                <th>Effective Gain / Hour</th>
+                <th>Expected Hours</th>
+                <th>Cumulative Days</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+let requiredChart;
+let increaseChart;
+let currentRows = [];
+let segments = [
+  { start: 1, end: 10, curve: 0.70, gain: 1.50, purpose: "튜토리얼 / 빠른 몰입" },
+  { start: 11, end: 20, curve: 0.85, gain: 1.30, purpose: "기본 전투 적응" },
+  { start: 21, end: 30, curve: 1.00, gain: 1.10, purpose: "스킬·장비 학습" },
+  { start: 31, end: 50, curve: 1.10, gain: 1.00, purpose: "길드·파티 진입" },
+  { start: 51, end: 100, curve: 1.00, gain: 1.00, purpose: "전쟁 콘텐츠 정착" },
+  { start: 101, end: 200, curve: 0.90, gain: 1.00, purpose: "영향력 성장" },
+  { start: 201, end: 999999, curve: 0.80, gain: 1.00, purpose: "장기 운영 구간" }
+];
+
+function n(v) { return Number(v).toLocaleString("ko-KR", { maximumFractionDigits: 0 }); }
+function f(v, d=2) { return Number(v).toLocaleString("ko-KR", { maximumFractionDigits: d }); }
+function raw(v, d=6) { return Number(v).toFixed(d).replace(/\.?0+$/, ""); }
+function getInput(id) { return Number(document.getElementById(id).value); }
+function csvEscape(value) {
+  const s = String(value ?? "");
+  if (s.includes(",") || s.includes('"') || s.includes("\n")) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function setChartWidth(maxLevel) {
+  const width = Math.max(1200, maxLevel * (xLabelStep === 1 ? 32 : 10));
+  document.getElementById("requiredChartWrap").style.width = width + "px";
+  document.getElementById("increaseChartWrap").style.width = width + "px";
+}
+
+function renderSegments() {
+  const body = document.getElementById("segmentBody");
+  body.innerHTML = "";
+  segments.forEach((s, idx) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="number" value="${s.start}" onchange="segments[${idx}].start=Number(this.value)"></td>
+      <td><input type="number" value="${s.end}" onchange="segments[${idx}].end=Number(this.value)"></td>
+      <td><input type="number" value="${s.curve}" step="0.05" onchange="segments[${idx}].curve=Number(this.value)"></td>
+      <td><input type="number" value="${s.gain}" step="0.05" onchange="segments[${idx}].gain=Number(this.value)"></td>
+      <td><input class="purposeInput" type="text" value="${s.purpose || ""}" onchange="segments[${idx}].purpose=this.value"></td>
+      <td><button class="small" onclick="removeSegment(${idx})">X</button></td>
+    `;
+    body.appendChild(tr);
+  });
+}
+
+function addSegment() {
+  segments.push({ start: 1, end: 10, curve: 1.0, gain: 1.0, purpose: "신규 구간" });
+  renderSegments();
+}
+
+function removeSegment(idx) {
+  segments.splice(idx, 1);
+  renderSegments();
+}
+
+function findSegment(level) {
+  for (const s of segments) {
+    if (level >= s.start && level <= s.end) return s;
+  }
+  return { start: 0, end: 0, curve: 1.0, gain: 1.0, purpose: "기본 구간" };
+}
+
+
+function renderPurposeLegends() {
+  const active = segments
+    .slice()
+    .sort((a,b) => a.start - b.start)
+    .map((s, i) => {
+      const end = s.end >= 999999 ? "∞" : s.end;
+      return `<span class="purposeBadge"><span class="purposeDot"></span>${s.start}-${end} · ${s.purpose || "목적 미입력"}</span>`;
+    }).join("");
+
+  const req = document.getElementById("requiredPurposeLegend");
+  const inc = document.getElementById("increasePurposeLegend");
+  if (req) req.innerHTML = active;
+  if (inc) inc.innerHTML = active;
+}
+
+function generate() {
+  segments.sort((a,b) => a.start - b.start);
+
+  const maxLevel = Math.max(1, Math.floor(getInput("maxLevel")));
+  const xLabelStep = Math.max(1, Math.floor(getInput("xLabelStep")));
+  const baseExp = getInput("baseExp");
+  const baseGain = getInput("baseGain");
+  const gainGrowth = getInput("gainGrowth");
+  const serverBonus = getInput("serverBonus");
+  const eventBonus = getInput("eventBonus");
+  const catchupBonus = getInput("catchupBonus");
+  const minInc = getInput("minInc");
+  const maxInc = getInput("maxInc");
+  const decay = Math.max(1, getInput("decay"));
+
+  const rows = [];
+  let required = baseExp;
+  let cumulativeExp = 0;
+  let cumulativeDays = 0;
+
+  for (let level = 1; level <= maxLevel; level++) {
+    const seg = findSegment(level);
+    let baseIncrease = level === 1 ? 0 : minInc + maxInc * Math.exp(-level / decay);
+    let finalIncrease = baseIncrease * seg.curve;
+    if (level > 1) required += finalIncrease;
+
+    cumulativeExp += required;
+
+    const prevRequired = level === 1 ? required : rows[rows.length - 1].required;
+    const increaseRate = level === 1 ? 0 : (finalIncrease / prevRequired) * 100;
+
+    const baseGainByLevel = baseGain * (1 + gainGrowth * (level - 1));
+    const effectiveGain = baseGainByLevel * serverBonus * eventBonus * catchupBonus * seg.gain;
+    const expectedHours = required / Math.max(1, effectiveGain);
+    const expectedDays = expectedHours / 24;
+    cumulativeDays += expectedDays;
+
+    rows.push({
+      level,
+      segment: `${seg.start}-${seg.end >= 999999 ? "∞" : seg.end}`,
+      purpose: seg.purpose || "",
+      baseIncrease,
+      curveMod: seg.curve,
+      finalIncrease,
+      increaseRate,
+      required,
+      cumulativeExp,
+      gainMod: seg.gain,
+      effectiveGain,
+      expectedHours,
+      cumulativeDays
+    });
+  }
+
+  currentRows = rows;
+
+  document.getElementById("sLevel").textContent = n(maxLevel);
+  document.getElementById("sReq").textContent = n(rows[rows.length - 1].required);
+  document.getElementById("sCum").textContent = n(rows[rows.length - 1].cumulativeExp);
+  document.getElementById("sDays").textContent = f(rows[rows.length - 1].cumulativeDays, 1);
+
+  setChartWidth(maxLevel);
+  renderPurposeLegends();
+
+  const labels = rows.map(r => r.level);
+  const reqData = rows.map(r => Math.round(r.required));
+  const incData = rows.map(r => Math.round(r.finalIncrease));
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: {
+      legend: { labels: { color: "#e8edf7" } },
+      tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${n(ctx.raw)}` } }
+    },
+    scales: {
+      x: {
+        ticks: {
+          color: "#91a4c3",
+          maxRotation: 0,
+          autoSkip: false,
+          callback: function(value, index) {
+            const lv = labels[index];
+            if (lv === 1 || lv === maxLevel || lv % xLabelStep === 0) return lv;
+            return "";
+          }
+        },
+        grid: { color: "rgba(145,164,195,.12)" }
+      },
+      y: { ticks: { color: "#91a4c3" }, grid: { color: "rgba(145,164,195,.12)" } }
+    }
+  };
+
+  if (requiredChart) requiredChart.destroy();
+  requiredChart = new Chart(document.getElementById("requiredChart"), {
+    type: "line",
+    data: { labels, datasets: [{ label: "Required EXP", data: reqData, borderColor: "#00c8ff", backgroundColor: "rgba(0,200,255,.12)", tension: .25, pointRadius: 0, fill: true }] },
+    options: chartOptions
+  });
+
+  if (increaseChart) increaseChart.destroy();
+  increaseChart = new Chart(document.getElementById("increaseChart"), {
+    type: "line",
+    data: { labels, datasets: [{ label: "Final Increase", data: incData, borderColor: "#6ee7b7", backgroundColor: "rgba(110,231,183,.12)", tension: .25, pointRadius: 0, fill: true }] },
+    options: chartOptions
+  });
+
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = "";
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${r.level}</td>
+      <td>${r.segment}</td>
+      <td>${r.purpose}</td>
+      <td>${n(r.baseIncrease)}</td>
+      <td>${f(r.curveMod, 2)}</td>
+      <td>${n(r.finalIncrease)}</td>
+      <td>${f(r.increaseRate, 3)}%</td>
+      <td>${n(r.required)}</td>
+      <td>${n(r.cumulativeExp)}</td>
+      <td>${f(r.gainMod, 2)}</td>
+      <td>${n(r.effectiveGain)}</td>
+      <td>${f(r.expectedHours, 2)}</td>
+      <td>${f(r.cumulativeDays, 2)}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+function exportCSV() {
+  if (!currentRows.length) generate();
+
+  const settings = [
+    ["Parameter", "Value"],
+    ["Max Level Display", getInput("maxLevel")],
+    ["X-axis Label Step", getInput("xLabelStep")],
+    ["Base Required EXP", getInput("baseExp")],
+    ["Base Gain / Hour", getInput("baseGain")],
+    ["Gain Growth / Level", getInput("gainGrowth")],
+    ["Server Bonus", getInput("serverBonus")],
+    ["Event Bonus", getInput("eventBonus")],
+    ["Catch-up Bonus", getInput("catchupBonus")],
+    ["Log-like Min Increase", getInput("minInc")],
+    ["Log-like Max Increase", getInput("maxInc")],
+    ["Log-like Decay", getInput("decay")],
+    [],
+    ["Segment Start", "Segment End", "Curve Modifier", "Gain Modifier", "Purpose"]
+  ];
+  for (const s of segments) settings.push([s.start, s.end, s.curve, s.gain, s.purpose || ""]);
+  settings.push([]);
+
+  const headers = [
+    "Level", "Segment", "Purpose", "Base Increase", "Curve Modifier", "Final Increase", "Increase Rate (%)",
+    "Required EXP", "Cumulative EXP", "Gain Modifier", "Effective Gain / Hour", "Expected Hours", "Cumulative Days"
+  ];
+
+  const lines = [];
+  for (const row of settings) lines.push(row.map(csvEscape).join(","));
+  lines.push(headers.map(csvEscape).join(","));
+
+  for (const r of currentRows) {
+    lines.push([
+      r.level,
+      r.segment,
+      r.purpose,
+      raw(r.baseIncrease, 6),
+      raw(r.curveMod, 6),
+      raw(r.finalIncrease, 6),
+      raw(r.increaseRate, 6),
+      raw(r.required, 6),
+      raw(r.cumulativeExp, 6),
+      raw(r.gainMod, 6),
+      raw(r.effectiveGain, 6),
+      raw(r.expectedHours, 6),
+      raw(r.cumulativeDays, 6)
+    ].map(csvEscape).join(","));
+  }
+
+  const csv = "\uFEFF" + lines.join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const now = new Date();
+  const stamp = now.toISOString().slice(0,19).replace(/[:T]/g, "-");
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Titan_Infinity_Level_Curve_Segmented_${stamp}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+renderSegments();
+generate();
+</script>
+</body>
+</html>
